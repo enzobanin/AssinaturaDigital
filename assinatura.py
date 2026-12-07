@@ -1,4 +1,5 @@
 import sys
+import os
 import argparse
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives import serialization
@@ -16,7 +17,13 @@ def ler_arquivo(caminho, descricao):
     except FileNotFoundError:
         print(f"Erro: {descricao} '{caminho}' não encontrado.")
         sys.exit(1)
+        
 def gerar_chaves():
+    if os.path.exists(ARQ_PRIVADA) or os.path.exists(ARQ_PUBLICA):
+        resposta = input("Já existem chaves. Sobrescrever? (s/n): ")
+        if resposta.lower() != "s":
+            print("Operação cancelada.")
+            return
     # Cria o par de chaves RSA (2048 bits)
     chave_privada = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     chave_publica = chave_privada.public_key()
@@ -42,7 +49,12 @@ def gerar_chaves():
 def assinar(documento, arq_assinatura):
     dados = ler_arquivo(documento, "documento")
     chave_bytes = ler_arquivo(ARQ_PRIVADA, "chave privada (rode 'gerar-chaves' primeiro)")
-    chave_privada = serialization.load_pem_private_key(chave_bytes, password=None)
+
+    try:
+        chave_privada = serialization.load_pem_private_key(chave_bytes, password=None)
+    except ValueError:
+        print("Erro: chave privada inválida ou corrompida.")
+        sys.exit(1)
 
     assinatura = chave_privada.sign(
         dados,
@@ -63,7 +75,12 @@ def verificar(documento, arq_assinatura):
     dados = ler_arquivo(documento, "documento")
     assinatura = ler_arquivo(arq_assinatura, "arquivo de assinatura")
     chave_bytes = ler_arquivo(ARQ_PUBLICA, "chave pública (rode 'gerar-chaves' primeiro)")
-    chave_publica = serialization.load_pem_public_key(chave_bytes)
+
+    try:
+        chave_publica = serialization.load_pem_public_key(chave_bytes)
+    except ValueError:
+        print("Erro: chave pública inválida ou corrompida.")
+        sys.exit(1)
 
     try:
         chave_publica.verify(
@@ -78,7 +95,6 @@ def verificar(documento, arq_assinatura):
         print(f"Assinatura Válida para {documento}")
     except InvalidSignature:
         print(f"Assinatura Inválida para {documento}")
-
 
 
 def main():
