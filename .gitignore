@@ -1,0 +1,3 @@
+*.pem
+*.sig
+__pycache__/
