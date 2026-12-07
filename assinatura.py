@@ -1,3 +1,4 @@
+import sys
 import argparse
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives import serialization
@@ -8,7 +9,13 @@ from cryptography.exceptions import InvalidSignature
 ARQ_PRIVADA = "chave_privada.pem"
 ARQ_PUBLICA = "chave_publica.pem"
 
-
+def ler_arquivo(caminho, descricao):
+    try:
+        with open(caminho, "rb") as f:
+            return f.read()
+    except FileNotFoundError:
+        print(f"Erro: {descricao} '{caminho}' não encontrado.")
+        sys.exit(1)
 def gerar_chaves():
     # Cria o par de chaves RSA (2048 bits)
     chave_privada = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -33,15 +40,10 @@ def gerar_chaves():
 
 
 def assinar(documento, arq_assinatura):
-    # 1. Lê o documento (em bytes)
-    with open(documento, "rb") as f:
-        dados = f.read()
+    dados = ler_arquivo(documento, "documento")
+    chave_bytes = ler_arquivo(ARQ_PRIVADA, "chave privada (rode 'gerar-chaves' primeiro)")
+    chave_privada = serialization.load_pem_private_key(chave_bytes, password=None)
 
-    # 2. Carrega a chave privada
-    with open(ARQ_PRIVADA, "rb") as f:
-        chave_privada = serialization.load_pem_private_key(f.read(), password=None)
-
-    # 3. Calcula o hash (SHA-256) e assina com a chave privada
     assinatura = chave_privada.sign(
         dados,
         padding.PSS(
@@ -51,7 +53,6 @@ def assinar(documento, arq_assinatura):
         hashes.SHA256(),
     )
 
-    # 4. Salva a assinatura em arquivo
     with open(arq_assinatura, "wb") as f:
         f.write(assinatura)
 
@@ -59,18 +60,11 @@ def assinar(documento, arq_assinatura):
 
 
 def verificar(documento, arq_assinatura):
-    # 1. Lê o documento recebido e a assinatura
-    with open(documento, "rb") as f:
-        dados = f.read()
-    with open(arq_assinatura, "rb") as f:
-        assinatura = f.read()
+    dados = ler_arquivo(documento, "documento")
+    assinatura = ler_arquivo(arq_assinatura, "arquivo de assinatura")
+    chave_bytes = ler_arquivo(ARQ_PUBLICA, "chave pública (rode 'gerar-chaves' primeiro)")
+    chave_publica = serialization.load_pem_public_key(chave_bytes)
 
-    # 2. Carrega a chave pública
-    with open(ARQ_PUBLICA, "rb") as f:
-        chave_publica = serialization.load_pem_public_key(f.read())
-
-    # 3. Verifica: a biblioteca calcula o hash do documento, abre a assinatura
-    #    com a chave pública e compara os dois
     try:
         chave_publica.verify(
             assinatura,
@@ -84,6 +78,7 @@ def verificar(documento, arq_assinatura):
         print(f"Assinatura Válida para {documento}")
     except InvalidSignature:
         print(f"Assinatura Inválida para {documento}")
+
 
 
 def main():
